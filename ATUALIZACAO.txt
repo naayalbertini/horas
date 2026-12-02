@@ -1,0 +1,5 @@
+Atualização de 02/12/2026: jornadas de 20h, 21h e 42h, mudança por funcionário e data, cálculo correspondente na chefia e registro/consulta de aulas pagas.
+Backup anterior: backup/antes-jornadas-aulas-2026-12-02 (9470c07689afb60088cb3b4417a18acf1011f201).
+Aulas pagas usam a coleção Firestore aulasPagasProfessores. Requer escrita da TI e leitura da chefia nas regras existentes. Nenhuma regra nem registro de produção foi alterado nesta atualização.
+Valor em reais é opcional. A quantidade de aulas não altera o banco de horas.
+Verificadas sintaxe, jornadas anteriores e futuras e preservação do index.html e das cores de saldo. Não foi testado acesso ao Firebase de produção.
