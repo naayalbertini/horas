@@ -1028,7 +1028,7 @@
           <option value="22">22h semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
         <small style="display:block; color:#64748b; margin-top:4px;">Usado para quem não tiver carga individual cadastrada.</small>
       </div>
 
@@ -1121,7 +1121,7 @@
     <div class="filtros admin-only">
       <div style="grid-column: 1 / -1;">
         <h2 style="margin:0; color:#1f3a93; font-size:1.15rem;"><i class="fas fa-users-cog"></i> Carga horária por funcionário</h2>
-        <small style="color:#5f6b7a;">Cadastre aqui quem trabalha 42h, 21h, 20h ou outra carga. O sistema usa essa carga individual no cálculo, evitando erro quando funcionários têm jornadas diferentes.</small>
+        <small style="color:#5f6b7a;">Cadastre aqui quem trabalha 44h, 40h, 22h ou outra carga. O sistema usa essa carga individual no cálculo, evitando erro quando funcionários têm jornadas diferentes.</small>
       </div>
 
       <div>
@@ -1137,7 +1137,7 @@
           <option value="22">22h semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
       </div>
 
       <div>
@@ -1155,7 +1155,7 @@
           <option value="22">22h semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
         <small style="display:block; color:#64748b; margin-top:4px;">Use quando a pessoa mudou de jornada, por exemplo: antes 44h e depois 22h.</small>
       </div>
 
@@ -1532,7 +1532,6 @@
   </div>
 
   <script type="module">
-    import { cargaNaData, hojeSP } from './jornada.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore,
@@ -1543,7 +1542,6 @@
       updateDoc,
       deleteDoc,
       writeBatch,
-      runTransaction,
       doc
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -2563,10 +2561,10 @@
         const datadasValidas = cargas.filter(item => item.dataInicio && item.dataInicio <= dataISO);
         encontrada = datadasValidas.length ? datadasValidas[datadasValidas.length - 1] : cargas.find(item => !item.dataInicio);
       } else {
-        const vigentes = cargas.filter(item => !item.dataInicio || item.dataInicio <= hojeSP()); encontrada = vigentes[vigentes.length - 1];
+        encontrada = cargas[cargas.length - 1];
       }
-      const carga = encontrada ? Number(encontrada.cargaSemanal || 40) : Number(document.getElementById("cargaSemanal").value || 40);
-      return cargaNaData(carga, dataReferencia ? normalizarDataISO(dataReferencia) : undefined);
+      if (encontrada) return Number(encontrada.cargaSemanal || 40);
+      return Number(document.getElementById("cargaSemanal").value || 40);
     }
 
     function normalizarDataISO(data) {
@@ -2613,7 +2611,7 @@
 
           return `
           <tr>
-            <td><button type="button" data-mudar-jornada="${escaparHTML(grupo.funcionario)}">${escaparHTML(obterNomeFuncionario(grupo.funcionario))} · Alterar jornada</button></td>
+            <td>${escaparHTML(obterNomeFuncionario(grupo.funcionario))}</td>
             <td colspan="3">${historico}</td>
           </tr>
         `;
@@ -2629,41 +2627,19 @@
       `;
     }
 
-
-    window.prepararMudancaJornada = function(funcionario) {
-      abrirPaginaTI('cargas');
-      document.getElementById('cargaFuncionarioNome').value = funcionario;
-      const carga = obterCargaSemanalFuncionario(funcionario);
-      const seletor = document.getElementById('cargaFuncionarioSemanal');
-      if (![...seletor.options].some(o => Number(o.value) === carga)) seletor.add(new Option(carga+'h semanais', carga));
-      seletor.value = String(carga);
-      document.getElementById('cargaFuncionarioInicio').value = hojeSP();
-      document.getElementById('cargaFuncionarioAnterior').value = '';
-      document.getElementById('cargaFuncionarioNome').closest('.filtros').scrollIntoView({behavior:'smooth',block:'center'});
-      document.getElementById('cargaFuncionarioInicio').focus();
-    };
-    document.addEventListener('click', event => {
-      const botao = event.target.closest('[data-mudar-jornada]');
-      if (botao) window.prepararMudancaJornada(botao.dataset.mudarJornada);
-    });
-    document.addEventListener('keydown', event => {
-      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-mudar-jornada]')) {
-        event.preventDefault(); window.prepararMudancaJornada(event.target.dataset.mudarJornada);
-      }
-    });
     window.salvarCargaFuncionario = async function() {
       const funcionarioDigitado = document.getElementById("cargaFuncionarioNome").value.trim();
       const funcionario = resolverNomeFuncionarioSistema(funcionarioDigitado);
       const cargaSemanal = Number(document.getElementById("cargaFuncionarioSemanal").value || 40);
       const dataInicio = document.getElementById("cargaFuncionarioInicio")?.value || "";
-      const temBase = obterCargasDoFuncionario(funcionario).some(item => !item.dataInicio); const cargaAnterior = temBase ? 0 : Number(document.getElementById("cargaFuncionarioAnterior")?.value || (dataInicio ? document.getElementById("cargaSemanal").value : 0));
+      const cargaAnterior = Number(document.getElementById("cargaFuncionarioAnterior")?.value || 0);
 
       if (!funcionarioDigitado) { alert("Informe o nome do funcionário."); return; }
       if (!cargaSemanal || cargaSemanal <= 0) { alert("Informe uma carga válida."); return; }
 
       const idCarga = gerarIdCargaFuncionario(funcionario, dataInicio);
       const existente = cargasFuncionarios.find(item => item.id === idCarga);
-      const dados = { funcionario, cargaSemanal, dataInicio };
+      const dados = { funcionario, cargaSemanal };
 
       try {
         if (dataInicio && cargaAnterior > 0) {
@@ -3078,7 +3054,7 @@
                         .sort((a, b) => a.funcionario.localeCompare(b.funcionario, "pt-BR"))
                         .map(item => `
                           <tr>
-                            <td><div class="funcionario-identificacao"><button type="button" data-mudar-jornada="${escaparHTML(item.funcionario)}" title="Alterar jornada">${escaparHTML(item.funcionario)}</button>${renderizarStatusFuncionario(item.funcionario)}<small data-mudar-jornada="${escaparHTML(item.funcionario)}" tabindex="0" role="button" class="carga-funcionario-info" style="color:#2563eb;cursor:pointer;">Carga: ${item.cargaSemanal || obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div></td>
+                            <td><div class="funcionario-identificacao"><strong>${item.funcionario}</strong>${renderizarStatusFuncionario(item.funcionario)}<small class="carga-funcionario-info" style="color:#5f6b7a;">Carga: ${item.cargaSemanal || obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div></td>
                             <td>${item.quantidadeRegistros}</td>
                             <td>${formatarMinutosParaHora(item.trabalhado)}</td>
                             <td>${formatarMinutosParaHora(item.previsto)}</td>
@@ -3105,7 +3081,7 @@
 
       tbody.innerHTML = linhas.map(item => `
         <tr>
-          <td><div class="funcionario-identificacao"><button type="button" data-mudar-jornada="${escaparHTML(item.funcionario)}" title="Alterar jornada">${escaparHTML(item.funcionario)}</button>${renderizarStatusFuncionario(item.funcionario)}<small data-mudar-jornada="${escaparHTML(item.funcionario)}" tabindex="0" role="button" class="carga-funcionario-info" style="color:#2563eb;cursor:pointer;">Carga: ${item.cargaSemanal || obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div></td>
+          <td><div class="funcionario-identificacao"><strong>${item.funcionario}</strong>${renderizarStatusFuncionario(item.funcionario)}<small class="carga-funcionario-info" style="color:#5f6b7a;">Carga: ${item.cargaSemanal || obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div></td>
           <td>${item.departamento || "Sem departamento"}</td>
           <td>${item.quantidadeRegistros}</td>
           <td>${formatarMinutosParaHora(item.trabalhado)}</td>
@@ -5744,7 +5720,7 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       const ativos=resultadoAtualCSV.filter(i=>!funcionarioEstaInativoBanco(i.funcionario));
       const comExtra=ativos.filter(i=>Number(i.saldo||0)>0); const negativos=ativos.filter(i=>Number(i.saldo||0)<0);
       const pendente=comExtra.reduce((t,i)=>t+Number(i.saldo||0),0);
-      c.innerHTML=`<div class="ti-kpi-row-v4"><div class="ti-mini-kpi-v4"><small>Com extra pendente</small><strong>${comExtra.length}</strong></div><div class="ti-mini-kpi-v4"><small>Total extra pendente</small><strong>${formatarMinutosParaHora(pendente)}</strong></div><div class="ti-mini-kpi-v4"><small>Com saldo negativo</small><strong>${negativos.length}</strong></div></div><div class="ti-team-list-v4"><div class="ti-team-row-v4 header"><span>Funcionário</span><span>Departamento</span><span>Extras</span><span>Pagas / ajustes</span><span>Saldo</span><span>Situação</span></div>${ativos.map(item=>{const cls=item.saldo>0?'pos':item.saldo<0?'neg':'zero';const sit=item.saldo>0?'Pendente':item.saldo<0?'Negativo':'Quitado';return `<div class="ti-team-row-v4"><div class="ti-team-name-v4"><button type="button" data-mudar-jornada="${escaparHTML(item.funcionario)}" title="Alterar jornada">${escaparHTML(item.funcionario)}</button><small>${renderizarInstituicaoBadgeTI(item.funcionario)} ${item.cargaSemanal||obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div><span>${escaparHTML(item.departamento||'Sem departamento')}</span><strong class="positivo">${formatarMinutosParaHora(item.extras)}</strong><span>${formatarMinutosParaHora(item.ajustes||0)}</span><span class="ti-saldo-pill-v4 ${cls}">${formatarMinutosParaHora(item.saldo)}</span><strong>${sit}</strong></div>`}).join('')}</div>`;
+      c.innerHTML=`<div class="ti-kpi-row-v4"><div class="ti-mini-kpi-v4"><small>Com extra pendente</small><strong>${comExtra.length}</strong></div><div class="ti-mini-kpi-v4"><small>Total extra pendente</small><strong>${formatarMinutosParaHora(pendente)}</strong></div><div class="ti-mini-kpi-v4"><small>Com saldo negativo</small><strong>${negativos.length}</strong></div></div><div class="ti-team-list-v4"><div class="ti-team-row-v4 header"><span>Funcionário</span><span>Departamento</span><span>Extras</span><span>Pagas / ajustes</span><span>Saldo</span><span>Situação</span></div>${ativos.map(item=>{const cls=item.saldo>0?'pos':item.saldo<0?'neg':'zero';const sit=item.saldo>0?'Pendente':item.saldo<0?'Negativo':'Quitado';return `<div class="ti-team-row-v4"><div class="ti-team-name-v4"><strong>${escaparHTML(item.funcionario)}</strong><small>${renderizarInstituicaoBadgeTI(item.funcionario)} ${item.cargaSemanal||obterCargaSemanalFuncionario(item.funcionario)}h/semana</small></div><span>${escaparHTML(item.departamento||'Sem departamento')}</span><strong class="positivo">${formatarMinutosParaHora(item.extras)}</strong><span>${formatarMinutosParaHora(item.ajustes||0)}</span><span class="ti-saldo-pill-v4 ${cls}">${formatarMinutosParaHora(item.saldo)}</span><strong>${sit}</strong></div>`}).join('')}</div>`;
     }
 
     function atualizarResumoFuncionariosTI(){const c=document.getElementById("tiResumoFuncionarios");if(!c)return;const nomes=obterNomesFuncionariosSistema();const ativos=nomes.filter(n=>!funcionarioEstaInativoBanco(n));const inativos=nomes.filter(n=>funcionarioEstaInativoBanco(n));const gaudi=nomes.filter(n=>obterEmpresaCodigoFuncionario(n)==='gaudi');const tracos=nomes.filter(n=>obterEmpresaCodigoFuncionario(n)==='tracos');c.innerHTML=`<div><small>Total cadastrado</small><strong>${nomes.length}</strong></div><div><small>Ativos</small><strong>${ativos.length}</strong></div><div><small>Inativos</small><strong>${inativos.length}</strong></div><div><small>GAUDÍ / TRAÇOS</small><strong>${gaudi.length} / ${tracos.length}</strong></div>`;}
@@ -6861,21 +6837,6 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
     atualizarCampoCargaPersonalizada();
     atualizarCampoMesDescontoFolga();
     carregarBancoHoras();
-  
-    import { iniciarCargasEmLote } from './cargas-lote.mjs';
-    iniciarCargasEmLote({
-      db, collection, getDocs, doc, runTransaction,
-      idPara: gerarIdCargaFuncionario,
-      lerLocais: carregarCargasFuncionariosLocais,
-      salvarLocais: salvarCargasFuncionariosLocais,
-      nomes: obterNomesFuncionariosSistema,
-      cargas: obterCargasDoFuncionario,
-      nomeExibido: obterNomeFuncionario,
-      padrao: () => Number(document.getElementById('cargaSemanal').value || 40),
-      atualizar: async () => { await buscarCargasFuncionarios(); carregarBancoHoras(); }
-    });
-    import { iniciarAulasPagas } from './aulas-pagas.mjs';
-    iniciarAulasPagas({db, collection, getDocs, setDoc, doc, somenteConsulta:false});
-</script>
+  </script>
 </body>
 </html>

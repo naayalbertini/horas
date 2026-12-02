@@ -2036,7 +2036,7 @@
           <option value="22">22 horas semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
       </div>
 
       <div style="display:flex; align-items:end;">
@@ -2196,7 +2196,7 @@
     <div class="filtros admin-only">
       <div style="grid-column: 1 / -1;">
         <h2 style="margin:0; color:#1f3a93; font-size:1.15rem;"><i class="fas fa-users-cog"></i> Carga horária por funcionário</h2>
-        <small style="color:#5f6b7a;">Cadastre aqui quem trabalha 42h, 21h, 20h ou outra carga. O sistema usa essa carga individual no cálculo, evitando erro quando funcionários têm jornadas diferentes.</small>
+        <small style="color:#5f6b7a;">Cadastre aqui quem trabalha 44h, 40h, 22h ou outra carga. O sistema usa essa carga individual no cálculo, evitando erro quando funcionários têm jornadas diferentes.</small>
       </div>
 
       <div>
@@ -2212,7 +2212,7 @@
           <option value="22">22 horas semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
       </div>
 
       <div>
@@ -2230,7 +2230,7 @@
           <option value="22">22h semanais</option>
           <option value="36">36 horas semanais</option>
           <option value="30">30 horas semanais</option>
-        <option value="20">20h semanais</option><option value="21">21h semanais</option><option value="42">42h semanais</option></select>
+        </select>
         <small style="display:block; color:#64748b; margin-top:4px;">Use quando a pessoa mudou de jornada, por exemplo: antes 44h e depois 22h.</small>
       </div>
 
@@ -2430,7 +2430,6 @@
   <div class="credito-sistema">Desenvolvido por Nay Cordeiro - IT</div>
 
   <script type="module">
-    import { cargaNaData, hojeSP } from './jornada.mjs';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore,
@@ -3871,10 +3870,10 @@
         const datadasValidas = cargas.filter(item => item.dataInicio && item.dataInicio <= dataISO);
         encontrada = datadasValidas.length ? datadasValidas[datadasValidas.length - 1] : cargas.find(item => !item.dataInicio);
       } else {
-        const vigentes = cargas.filter(item => !item.dataInicio || item.dataInicio <= hojeSP()); encontrada = vigentes[vigentes.length - 1];
+        encontrada = cargas[cargas.length - 1];
       }
-      const carga = encontrada ? Number(encontrada.cargaSemanal || 40) : Number(document.getElementById("cargaSemanal").value || 40);
-      return cargaNaData(carga, dataReferencia ? normalizarDataISO(dataReferencia) : undefined);
+      if (encontrada) return Number(encontrada.cargaSemanal || 40);
+      return Number(document.getElementById("cargaSemanal").value || 40);
     }
 
     function normalizarDataISO(data) {
@@ -3942,14 +3941,14 @@
       const funcionario = resolverNomeFuncionarioSistema(funcionarioDigitado);
       const cargaSemanal = Number(document.getElementById("cargaFuncionarioSemanal").value || 40);
       const dataInicio = document.getElementById("cargaFuncionarioInicio")?.value || "";
-      const temBase = obterCargasDoFuncionario(funcionario).some(item => !item.dataInicio); const cargaAnterior = temBase ? 0 : Number(document.getElementById("cargaFuncionarioAnterior")?.value || (dataInicio ? document.getElementById("cargaSemanal").value : 0));
+      const cargaAnterior = Number(document.getElementById("cargaFuncionarioAnterior")?.value || 0);
 
       if (!funcionarioDigitado) { alert("Informe o nome do funcionário."); return; }
       if (!cargaSemanal || cargaSemanal <= 0) { alert("Informe uma carga válida."); return; }
 
       const idCarga = gerarIdCargaFuncionario(funcionario, dataInicio);
       const existente = cargasFuncionarios.find(item => item.id === idCarga);
-      const dados = { funcionario, cargaSemanal, dataInicio };
+      const dados = { funcionario, cargaSemanal };
 
       try {
         if (dataInicio && cargaAnterior > 0) {
@@ -7784,9 +7783,6 @@
     atualizarCampoCargaPersonalizada();
     atualizarCampoMesDescontoFolga();
     await carregarBancoHoras();
-  
-    import { iniciarAulasPagas } from './aulas-pagas.mjs';
-    iniciarAulasPagas({db, collection, getDocs, setDoc, doc, somenteConsulta:true});
-</script>
+  </script>
 </body>
 </html>
