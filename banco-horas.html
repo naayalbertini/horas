@@ -1543,6 +1543,7 @@
       updateDoc,
       deleteDoc,
       writeBatch,
+      runTransaction,
       doc
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -6861,6 +6862,18 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
     atualizarCampoMesDescontoFolga();
     carregarBancoHoras();
   
+    import { iniciarCargasEmLote } from './cargas-lote.mjs';
+    iniciarCargasEmLote({
+      db, collection, getDocs, doc, runTransaction,
+      idPara: gerarIdCargaFuncionario,
+      lerLocais: carregarCargasFuncionariosLocais,
+      salvarLocais: salvarCargasFuncionariosLocais,
+      nomes: obterNomesFuncionariosSistema,
+      cargas: obterCargasDoFuncionario,
+      nomeExibido: obterNomeFuncionario,
+      padrao: () => Number(document.getElementById('cargaSemanal').value || 40),
+      atualizar: async () => { await buscarCargasFuncionarios(); carregarBancoHoras(); }
+    });
     import { iniciarAulasPagas } from './aulas-pagas.mjs';
     iniciarAulasPagas({db, collection, getDocs, setDoc, doc, somenteConsulta:false});
 </script>
