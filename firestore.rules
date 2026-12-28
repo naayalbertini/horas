@@ -1,0 +1,373 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------
+    // Funções auxiliares
+    // ------------------------------------------------------------
+
+    // Campo opcional: se existir, precisa ser texto
+    function optString(d, f) {
+      return !(f in d) || d[f] is string;
+    }
+
+    // Campo opcional: se existir, precisa ser vazio ou data AAAA-MM-DD
+    function optDate(d, f) {
+      return !(f in d) || (
+        d[f] is string &&
+        (d[f] == '' || d[f].matches('^\\d{4}-\\d{2}-\\d{2}$'))
+      );
+    }
+
+    // ------------------------------------------------------------
+    // Validações por coleção
+    // Padrão: hasAll (obrigatórios) + hasOnly (obrigatórios + opcionais)
+    // ------------------------------------------------------------
+
+    // Validacao flexivel: exige o essencial, mas aceita campos extras
+    // (registros importados ou editados podem ter campos adicionais).
+    function isValidHora() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'funcionario',
+        'data',
+        'horarios'
+      ]) &&
+      d.funcionario is string &&
+      d.funcionario.size() > 0 &&
+      d.data is string &&
+      d.horarios is list;
+    }
+
+    function isValidDataEspecial() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'data',
+        'tipo',
+        'regra',
+        'cargaPrevista'
+      ]) &&
+      d.keys().hasOnly([
+        'data',
+        'tipo',
+        'regra',
+        'descricao',
+        'cargaPrevista',
+        'dataCompensada',
+        'atualizadoEm',
+        'criadoEm'
+      ]) &&
+      d.data is string &&
+      d.data.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      d.tipo is string &&
+      d.regra is string &&
+      optString(d, 'descricao') &&
+      d.cargaPrevista is number &&
+      d.cargaPrevista >= 0 &&
+      optDate(d, 'dataCompensada');
+    }
+
+    function isValidAjusteHora() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'funcionario',
+        'data',
+        'tipo',
+        'minutos'
+      ]) &&
+      d.keys().hasOnly([
+        'funcionario',
+        'data',
+        'tipo',
+        'minutos',
+        'descricao',
+        'criadoEm',
+        'atualizadoEm',
+        'dataPagamento',
+        'mesReferencia'
+      ]) &&
+      d.funcionario is string &&
+      d.funcionario.size() > 0 &&
+      d.data is string &&
+      d.data.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      d.tipo is string &&
+      d.tipo in [
+        'horas_pagas',
+        'desconto_extra',
+        'folga_descontar',
+        'acrescimo_extra',
+        'abono_saldo_anterior',
+        'atestado_medico'
+      ] &&
+      d.minutos is number &&
+      d.minutos > 0 &&
+      optString(d, 'descricao') &&
+      optString(d, 'criadoEm') &&
+      optString(d, 'atualizadoEm') &&
+      optDate(d, 'dataPagamento') &&
+      (
+        !('mesReferencia' in d) ||
+        (
+          d.mesReferencia is string &&
+          (d.mesReferencia == '' || d.mesReferencia.matches('^\\d{4}-\\d{2}$'))
+        )
+      );
+    }
+
+    function isValidCargaFuncionario() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'funcionario',
+        'cargaSemanal'
+      ]) &&
+      d.keys().hasOnly([
+        'funcionario',
+        'cargaSemanal',
+        'dataInicio',
+        'atualizadoEm'
+      ]) &&
+      d.funcionario is string &&
+      d.funcionario.size() > 0 &&
+      d.cargaSemanal is number &&
+      d.cargaSemanal > 0 &&
+      (
+        !('dataInicio' in d) ||
+        (
+          d.dataInicio is string &&
+          (
+            d.dataInicio == '' ||
+            d.dataInicio.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+          )
+        )
+      ) &&
+      optString(d, 'atualizadoEm');
+    }
+
+    function isValidFuncionario() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'nomeOriginal',
+        'nomeExibicao'
+      ]) &&
+      d.keys().hasOnly([
+        'nomeOriginal',
+        'nomeExibicao',
+        'cpf',
+        'departamento',
+        'empresa',
+        'ativo',
+        'dataAfastamento',
+        'atualizadoEm',
+        'criadoEm'
+      ]) &&
+      d.nomeOriginal is string &&
+      d.nomeOriginal.size() > 0 &&
+      d.nomeExibicao is string &&
+      d.nomeExibicao.size() > 0 &&
+      optString(d, 'cpf') &&
+      optString(d, 'departamento') &&
+      (
+        !('empresa' in d) ||
+        (d.empresa is string && d.empresa in ['', 'tracos', 'gaudi'])
+      ) &&
+      (!('ativo' in d) || d.ativo is bool) &&
+      optDate(d, 'dataAfastamento') &&
+      optString(d, 'atualizadoEm');
+    }
+
+    function isValidTratativaHorasPDF() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'funcionario',
+        'opcao',
+        'saldoMinutos'
+      ]) &&
+      d.keys().hasOnly([
+        'funcionario',
+        'periodoTexto',
+        'opcao',
+        'status',
+        'horasPagas',
+        'horasFolga',
+        'dataFolga',
+        'saldoMinutos',
+        'atualizadoEm'
+      ]) &&
+      d.funcionario is string &&
+      d.funcionario.size() > 0 &&
+      optString(d, 'periodoTexto') &&
+      d.opcao is string &&
+      d.opcao in ['1', '2', '3', '4'] &&
+      optString(d, 'status') &&
+      (!('horasPagas' in d) || (d.horasPagas is number && d.horasPagas >= 0)) &&
+      (!('horasFolga' in d) || (d.horasFolga is number && d.horasFolga >= 0)) &&
+      optDate(d, 'dataFolga') &&
+      d.saldoMinutos is number &&
+      optString(d, 'atualizadoEm');
+    }
+
+    function isValidFechamentoMensal() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'mes',
+        'ano',
+        'status'
+      ]) &&
+      d.keys().hasOnly([
+        'mes',
+        'ano',
+        'status',
+        'observacao',
+        'atualizadoEm'
+      ]) &&
+      d.mes is string &&
+      d.mes.matches('^(0[1-9]|1[0-2])$') &&
+      d.ano is string &&
+      d.ano.matches('^\\d{4}$') &&
+      d.status is string &&
+      d.status in ['fechado', 'aberto'] &&
+      optString(d, 'observacao') &&
+      optString(d, 'atualizadoEm');
+    }
+
+    function isValidHistoricoTratativa() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+        'funcionario',
+        'acao'
+      ]) &&
+      d.keys().hasOnly([
+        'funcionario',
+        'acao',
+        'periodoTexto',
+        'statusAnterior',
+        'statusNovo',
+        'criadoEm'
+      ]) &&
+      d.funcionario is string &&
+      d.acao is string &&
+      optString(d, 'periodoTexto') &&
+      optString(d, 'statusAnterior') &&
+      optString(d, 'statusNovo') &&
+      optString(d, 'criadoEm');
+    }
+
+    // ------------------------------------------------------------
+    // Coleções
+    // ------------------------------------------------------------
+
+    match /horas/{docId} {
+      allow read: if true;
+      allow create, update: if isValidHora();
+      allow delete: if true;
+    }
+
+    match /datasEspeciais/{docId} {
+      allow read: if true;
+      allow create, update: if isValidDataEspecial();
+      allow delete: if true;
+    }
+
+    match /ajustesHoras/{docId} {
+      allow read: if true;
+      allow create, update: if isValidAjusteHora();
+      allow delete: if true;
+    }
+
+    match /cargasFuncionarios/{docId} {
+      allow read: if true;
+      allow create, update: if isValidCargaFuncionario();
+      allow delete: if true;
+    }
+
+    match /funcionarios/{docId} {
+      allow read: if true;
+      allow create, update: if isValidFuncionario();
+      allow delete: if true;
+    }
+
+    match /tratativasHorasPDF/{docId} {
+      allow read: if true;
+      allow create, update: if isValidTratativaHorasPDF();
+      allow delete: if true;
+    }
+
+    match /fechamentosMensais/{docId} {
+      allow read: if true;
+      allow create, update: if isValidFechamentoMensal();
+      allow delete: if true;
+    }
+
+    match /historicoTratativasHoras/{docId} {
+      allow read: if true;
+      allow create, update: if isValidHistoricoTratativa();
+      allow delete: if true;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Modelo: calendarioContextoDias/{id}
+    // Obrigatorios: escopo (enum), data (ISO >= 2026-12-01), atualizadoEm
+    // (ISO textual, max 34), alteradoPor (UID do editor, max 128), historicoJson
+    // (historico administrativo serializado, max 20000 caracteres).
+    // Opcionais: funcionario (150), motivo (enum), nome (100), observacao (300),
+    // ambito (enum) e origem (200). Data, escopo e funcionario sao imutaveis.
+    // Sem acesso anonimo, sem autoatribuicao de papel, sem exclusao pelo cliente.
+    // Regras das colecoes anteriores sao preservadas nesta atualizacao pontual.
+    function isCalendarioTI() {
+      return request.auth != null &&
+        request.auth.token.email == 'naaycordeiro.21@gmail.com' &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function calendarioTexto(d, campo, limite) {
+      return !(campo in d) || (d[campo] is string && d[campo].size() <= limite);
+    }
+
+    function isValidCalendario(docId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['escopo', 'data', 'atualizadoEm', 'alteradoPor', 'alteradoEm', 'historicoJson']) &&
+        d.keys().hasOnly(['escopo', 'data', 'atualizadoEm', 'alteradoPor', 'alteradoEm', 'historicoJson', 'funcionario', 'motivo', 'nome', 'observacao', 'ambito', 'origem']) &&
+        d.escopo in ['individual', 'feriado', 'folga_coletiva'] &&
+        d.data is string && d.data.size() == 10 &&
+        d.data.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+        d.data >= '2026-12-01' && docId.matches('.*__' + d.data + '$') &&
+        d.atualizadoEm is string && d.atualizadoEm.size() <= 34 &&
+        d.atualizadoEm.matches('^r:[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}.*Z$') &&
+        d.alteradoPor is string && d.alteradoPor.size() > 0 && d.alteradoPor.size() <= 128 &&
+        d.alteradoPor == request.auth.uid &&
+        d.alteradoEm is timestamp && d.alteradoEm == request.time &&
+        d.historicoJson is string && d.historicoJson.size() <= 20000 &&
+        calendarioTexto(d, 'funcionario', 150) && calendarioTexto(d, 'nome', 100) &&
+        calendarioTexto(d, 'observacao', 300) && calendarioTexto(d, 'origem', 200) &&
+        (!('ambito' in d) || d.ambito in ['Municipal · Catu', 'Estadual', 'Nacional']) &&
+        (!('motivo' in d) || d.motivo in ['', 'folga_compensatoria', 'folga_autorizada', 'ferias', 'recesso', 'atestado', 'esquecimento', 'falta', 'outro']) &&
+        ((d.escopo == 'individual' && 'funcionario' in d && d.funcionario.size() > 0 && 'motivo' in d) ||
+         (d.escopo == 'feriado' && docId == 'feriado__' + d.data && 'nome' in d && d.nome.size() > 0 && 'ambito' in d) ||
+         (d.escopo == 'folga_coletiva' && docId == 'folga_coletiva__' + d.data && 'nome' in d && d.nome.size() > 0 && d.motivo == 'folga_autorizada'));
+    }
+
+    match /calendarioContextoDias/{docId} {
+      allow read: if isCalendarioTI();
+      allow create: if isCalendarioTI() && isValidCalendario(docId);
+      allow update: if isCalendarioTI() && isValidCalendario(docId) &&
+        request.resource.data.data == resource.data.data &&
+        request.resource.data.escopo == resource.data.escopo &&
+        request.resource.data.get('funcionario', '') == resource.data.get('funcionario', '');
+      allow delete: if false;
+    }
+
+
+
+
+    // Bloqueia qualquer coleção não listada acima
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
