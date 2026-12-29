@@ -19,7 +19,11 @@ export function semanasMes(mes) {
 }
 const hh = n => `${n<0?'-':''}${String(Math.floor(Math.abs(n)/60)).padStart(2,'0')}h${String(Math.abs(n)%60).padStart(2,'0')}`;
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=null,host=null,somenteConsulta=false,recarregarRegistros=null}) {
+export function mensagemErroCalendario(erro) {
+ if(/resource-exhausted|quota exceeded/i.test(String(erro?.code||'')+' '+String(erro?.message||'')))return 'O Firebase atingiu o limite de operações e bloqueou esta solicitação. Tente novamente quando o serviço estiver disponível.';
+ return erro?.message||'Não foi possível concluir a solicitação.';
+}
+export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=null,host=null,somenteConsulta=false,recarregarRegistros=null,conferirDia=null}) {
  let edicaoLiberada=!somenteConsulta&&(!repositorio||!repositorio.autorizado||repositorio.autorizado());
  const chaveLocal='etlg-calendario-motivos-v1';
  const tipos={folga_compensatoria:'Folga compensatória',folga_autorizada:'Folga autorizada',ferias:'Férias',recesso:'Recesso',atestado:'Ausência justificada',esquecimento:'Esquecimento de ponto',falta:'Falta informada',outro:'Outro motivo'};
@@ -92,6 +96,12 @@ export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=nul
  saida.innerHTML=`<div class="cal-cards"><div class="cal-card"><span>HORAS REGISTRADAS</span><b>${hh(total)}</b></div><div class="cal-card"><span>CONTRATO SEMANAL · INÍCIO DO MÊS</span><b>${esc(carga(nome,mes.value+'-01'))}h <small style="font-size:12px;color:#8c9bb0;font-weight:400">/ semana</small></b></div><div class="cal-card"><span>DIAS COM REGISTRO</span><b>${diasTrabalhados}</b></div><div class="cal-card"><span>DIAS A JUSTIFICAR</span><b>${pontosConfirmados?semPonto:'—'}</b></div></div><div class="cal-workspace"><div class="cal-main"><div class="cal-panel"><div class="cal-title"><h3 style="text-transform:capitalize">${esc(titulo)}</h3><div class="cal-tabs"><button type="button" data-vista="mes" class="${vista==='mes'?'active':''}">Calendário</button><button type="button" data-vista="semana" class="${vista==='semana'?'active':''}">Resumo semanal</button></div></div><div ${vista!=='mes'?'hidden':''}><div class="cal-grid">${['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].map(d=>`<div class="cal-head">${d}</div>`).join('')}${celulas}</div><div class="cal-legend"><span>Trabalhado</span><span>Folga / motivo</span><span>A justificar</span><span>Descanso</span></div></div><div ${vista!=='semana'?'hidden':''}><div class="cal-table"><table><thead><tr><th>Semana</th><th>Referência contratual*</th><th>Segunda a sexta</th><th>Fim de semana</th><th>Conferência</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div><p class="cal-foot">* Referência bruta da semana, antes de feriados, folgas e abonos. Não representa saldo ou débito.</p></div></div><details class="cal-policy"><summary>Como interpretar este calendário</summary><p>Todos os dias estão representados. Dias fora do mês aparecem em tom claro e completam a semana. Totais mensais consideram somente o mês selecionado. Sem ponto não significa falta. Motivos e feriados não recalculam extras ou saldos. Sábados e domingos ficam separados da jornada regular. A referência semanal respeita a carga vigente em cada data.</p></details></div><aside class="cal-aside"><section class="cal-panel"><h3>Dias da empresa</h3><p>Feriados e folgas para toda a equipe.</p>${eventosMes.map(f=>`<div class="cal-date-note ${f.escopo==='folga_coletiva'?'folga':''}">${f.data.slice(8)}/${f.data.slice(5,7)}<strong>${esc(f.nome)}</strong><span>${f.escopo==='folga_coletiva'?'Folga concedida · todos':esc(f.ambito)}</span></div>`).join('')||'<div class="cal-empty">Nenhuma data coletiva neste mês.</div>'}</section><section class="cal-panel"><h3>Pendências do mês <span style="float:right;color:#a18b62">${semPonto}</span></h3><p>Dias úteis sem ponto e sem motivo informado.</p>${pendencias.length?`<div class="cal-pendencias">${pendencias.map(d=>`<button type="button" data-editar="${d}">${d.slice(8)}/${d.slice(5,7)} · ${dataLocal(d).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</button>`).join('')}</div>`:'<div class="cal-empty">'+(pontosConfirmados?'Nenhum motivo pendente.':'Aguarde a conferência dos pontos.')+'</div>'}</section><section class="cal-panel"><h3>Catu, Bahia</h3><p>Segunda a sexta: jornada regular.<br>Sábados: compensação ou extra.<br>Domingos: descanso previsto.</p><p style="margin-top:12px">Feriados fixos pré-cadastrados. Datas móveis e pontos facultativos exigem conferência.</p><p class="cal-source"><a href="https://www7.tjba.jus.br/secao/arquivo/9/41226/DJ%2009.2026%20-%20Texto%20compilado.pdf" target="_blank" rel="noopener">Referência de feriados de Catu ↗</a></p></section></aside></div>`;
 
  }
+ async function validarFolgaIntegral(nome,data){
+ let registros;
+ if(conferirDia){registros=await conferirDia(data);}
+ else{if(recarregarRegistros&&!await atualizarPontos())throw new Error('Confira os pontos no servidor antes de conceder folga.');registros=estado().registros;}
+ if(registros.some(r=>nomesIguais(r.funcionario,nome)&&r.data===data&&r.horarios?.length))throw new Error('Há batidas neste dia. Confira os registros antes de informar folga integral.');
+ }
  function abrir(data,modo='motivo'){
  if(!edicaoLiberada)return;
  modoEditor=modo;nomeEditor=pessoa.value;const a=modo==='feriado'?(coletivaDia(data)||feriadoDia(data)):motivoDia(nomeEditor,data);
@@ -108,7 +118,7 @@ export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=nul
  item.historico=[...(anterior?.historico||[]),...(anterior?[{...anterior,historico:undefined}]:[])].slice(-20);
  campo('cal-salvar').disabled=true;campo('cal-editor-status').textContent='Salvando…';
  const sessaoSalvar=versaoSessao;
- try{if(modoEditor!=='feriado'&&item.motivo==='folga_autorizada'){if(!item.observacao)throw new Error('Informe a justificativa da folga.');if(recarregarRegistros&&!await atualizarPontos())throw new Error('Confira os pontos no servidor antes de conceder folga.');if(estado().registros.some(r=>nomesIguais(r.funcionario,item.funcionario)&&r.data===data&&r.horarios?.length))throw new Error('Há batidas neste dia. Confira os registros antes de informar folga integral.');}if(sessaoSalvar!==versaoSessao||!edicaoLiberada)throw new Error('A sessão mudou. Entre novamente.');if(repositorio){await repositorio.salvar(id,item);}else{localStorage.setItem(chaveLocal,JSON.stringify({...anotacoes,[id]:item}));}if(sessaoSalvar!==versaoSessao)return;anotacoes[id]=item;renderizar();editor.close();aviso.textContent=(repositorio?'Salvo no Firebase. ':'Salvo neste navegador. ')+textoModo;}catch(e){campo('cal-editor-status').textContent='Não foi salvo. '+e.message;}finally{campo('cal-salvar').disabled=!edicaoLiberada;}
+ try{if(modoEditor!=='feriado'&&item.motivo==='folga_autorizada'){if(!item.observacao)throw new Error('Informe a justificativa da folga.');await validarFolgaIntegral(item.funcionario,data);}if(sessaoSalvar!==versaoSessao||!edicaoLiberada)throw new Error('A sessão mudou. Entre novamente.');if(repositorio){await repositorio.salvar(id,item);}else{localStorage.setItem(chaveLocal,JSON.stringify({...anotacoes,[id]:item}));}if(sessaoSalvar!==versaoSessao)return;anotacoes[id]=item;renderizar();editor.close();aviso.textContent=(repositorio?'Salvo no Firebase. ':'Salvo neste navegador. ')+textoModo;}catch(e){campo('cal-editor-status').textContent='Não foi salvo. '+mensagemErroCalendario(e)+' O texto continua nesta janela.';}finally{campo('cal-salvar').disabled=!edicaoLiberada;}
  });
  campo('cal-exportar').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({versao:1,localidade:'Catu/BA',exportadoEm:new Date().toISOString(),anotacoes},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='motivos-calendario-'+hoje()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  campo('cal-folga-form').addEventListener('submit',async event=>{
@@ -116,15 +126,15 @@ export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=nul
  const nome=campo('cal-folga-pessoa').value,data=campo('cal-folga-data').value,observacao=campo('cal-folga-justificativa').value.trim(),status=campo('cal-folga-status'),botao=campo('cal-folga-salvar');
  if(!nome||!/^\d{4}-\d{2}-\d{2}$/.test(data)||data<'2026-12-01'||!observacao){status.textContent='Informe funcionário, data e justificativa.';return;}
  const sessaoFolga=versaoSessao;botao.disabled=true;try{
- if(recarregarRegistros&&!await atualizarPontos())throw new Error('A folga não foi salva: é necessário conferir os pontos primeiro.');
+ await validarFolgaIntegral(nome,data);
  if(!edicaoLiberada||sessaoFolga!==versaoSessao)throw new Error('Entre novamente com a conta autorizada.');
- if(estado().registros.some(r=>nomesIguais(r.funcionario,nome)&&r.data===data&&r.horarios?.length))throw new Error('Há batidas neste dia. Confira os registros antes de informar uma folga integral.');
+
  const id=chaveDia(nome,data),anterior=anotacoes[id];
  if(anterior?.motivo&&anterior.motivo!=='folga_autorizada')throw new Error('Já existe outro motivo neste dia. Edite o dia no calendário para revisar.');
  const item={escopo:'individual',funcionario:nome,data,motivo:'folga_autorizada',observacao,atualizadoEm:new Date().toISOString(),historico:[...(anterior?.historico||[]),...(anterior?[{...anterior,historico:undefined}]:[])].slice(-20)};
  if(repositorio)await repositorio.salvar(id,item);else localStorage.setItem(chaveLocal,JSON.stringify({...anotacoes,[id]:item}));
  if(sessaoFolga!==versaoSessao)return;anotacoes[id]=item;campo('cal-folga-justificativa').value='';status.textContent=repositorio?'Folga salva no Firebase.':'Folga salva somente neste navegador.';renderizar();
- }catch(e){status.textContent=e.message;}finally{botao.disabled=false;}
+ }catch(e){status.textContent='A folga não foi salva. '+mensagemErroCalendario(e)+' O texto continua nesta janela.';}finally{botao.disabled=false;}
  });
  let versaoSessao=0;
  async function atualizarSessao(){
@@ -133,7 +143,7 @@ export function iniciarCalendario({estado,carga,nomesIguais,hoje,repositorio=nul
    edicaoLiberada=false;painel.classList.toggle('cal-readonly',true);campo('cal-salvar').disabled=true;
    if(!autorizado){anotacoes={};campo('cal-folga-justificativa').value='';campo('cal-folga-status').textContent='';campo('cal-observacao').value='';campo('cal-motivo').value='';campo('cal-feriado-nome').value='';nomeEditor='';if(editor.open)editor.close();aviso.textContent='Faça login com a conta autorizada e verifique o e-mail para carregar os motivos privados.';renderizar();return;}
    aviso.textContent='Carregando motivos do Firebase…';
-   try{const d=await repositorio.carregar();if(versao!==versaoSessao)return;anotacoes=d;edicaoLiberada=!somenteConsulta;painel.classList.toggle('cal-readonly',!edicaoLiberada);campo('cal-salvar').disabled=!edicaoLiberada;renderizar();aviso.textContent=textoModo;}catch(e){if(versao!==versaoSessao)return;anotacoes={};renderizar();aviso.textContent='Não foi possível carregar os motivos do Firebase: '+e.message;}
+   try{const d=await repositorio.carregar();if(versao!==versaoSessao)return;anotacoes=d;edicaoLiberada=!somenteConsulta;painel.classList.toggle('cal-readonly',!edicaoLiberada);campo('cal-salvar').disabled=!edicaoLiberada;renderizar();aviso.textContent=textoModo;}catch(e){if(versao!==versaoSessao)return;anotacoes={};renderizar();aviso.textContent='Não foi possível carregar os motivos do Firebase: '+mensagemErroCalendario(e);}
  }
  if(repositorio)void atualizarSessao();
  async function atualizarPontos(){

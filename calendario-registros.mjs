@@ -1,5 +1,13 @@
 // Leitura administrativa: preserva batidas incompletas e não altera o banco.
 export const normalizarNomeCalendario = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
+export function variantesDataCalendario(data) {
+ if(normalizarDataCalendario(data)!==data)throw new Error('Data inválida para conferir os pontos.');
+ const [a,m,d]=data.split('-'),variantes=new Set();
+ for(const mm of [m,String(Number(m))])for(const dd of [d,String(Number(d))]){
+  variantes.add(`${a}-${mm}-${dd}`);variantes.add(`${dd}-${mm}-${a}`);variantes.add(`${dd}/${mm}/${a}`);
+ }
+ return [...variantes];
+}
 export function normalizarDataCalendario(valor) {
  const s=String(valor||'').trim(), p=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), b=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
  if(!p&&!b)return '';
