@@ -1534,6 +1534,8 @@
 
   <script type="module">
     import { cargaDoHistorico, hojeSP } from './jornada.mjs';
+    import { criarRegraCompensacao23 } from './compensacao-23.mjs';
+    const aplicarCompensacao23 = criarRegraCompensacao23();
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore,
@@ -2908,6 +2910,9 @@
     }
 
     function calcularRegraDoDia(registro, minutosPrevistosPadrao) {
+      const compensacao23 = aplicarCompensacao23(registro, { registros: registrosOriginais, datasEspeciais, nomeExibido: obterNomeFuncionario });
+      if (compensacao23) return compensacao23;
+
       const dataEspecial = getDataEspecial(registro.data);
       const sabado = ehSabado(registro.data);
       const trabalhado = registro.duracaoMinutos;
