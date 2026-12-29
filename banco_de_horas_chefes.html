@@ -2466,6 +2466,8 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     const db = getFirestore(app);
 
     let registrosOriginais = [];
+    let compensacao23RegistrosNoServidor = false;
+    let compensacao23DatasNoServidor = false;
     let datasEspeciais = [];
     let ajustesHoras = [];
     let cargasFuncionarios = [];
@@ -3506,7 +3508,9 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     async function buscarRegistros() {
+      compensacao23RegistrosNoServidor = false;
       const snapshot = await getDocs(collection(db, "horas"));
+      compensacao23RegistrosNoServidor = snapshot.metadata?.fromCache === false;
       registrosOriginais = [];
       const registrosUnificados = new Map();
 
@@ -3547,7 +3551,9 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     async function buscarDatasEspeciais() {
+      compensacao23DatasNoServidor = false;
       const snapshot = await getDocs(collection(db, "datasEspeciais"));
+      compensacao23DatasNoServidor = snapshot.metadata?.fromCache === false;
       datasEspeciais = [];
 
       snapshot.forEach((docItem) => {
@@ -4628,7 +4634,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     function calcularRegraDoDia(registro, minutosPrevistosPadrao) {
-      const compensacao23 = aplicarCompensacao23(registro, { registros: registrosOriginais, datasEspeciais, nomeExibido: obterNomeFuncionario });
+      const compensacao23 = aplicarCompensacao23(registro, { registros: registrosOriginais, datasEspeciais, nomeExibido: obterNomeFuncionario, dadosConfirmadosNoServidor: compensacao23RegistrosNoServidor && compensacao23DatasNoServidor });
       if (compensacao23) return compensacao23;
 
       const dataEspecial = getDataEspecial(registro.data);

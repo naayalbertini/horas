@@ -16,7 +16,9 @@ export function minutosEfetivos(horarios=[]){
 
 export function criarRegraCompensacao23(){
   let referencia=null,referenciaNome=null,indice=new Map();
-  return function aplicar(registro,{registros=[],datasEspeciais=[],nomeExibido=null}={}){
+  return function aplicar(registro,{registros=[],datasEspeciais=[],nomeExibido=null,dadosConfirmadosNoServidor=false}={}){
+    // Sem confirmação do servidor, não reclassifica horas com base em cache.
+    if(dadosConfirmadosNoServidor!==true)return null;
     if(!registro?.funcionario||![ORIGEM,DESTINO].includes(registro.data))return null;
     const regra=datasEspeciais.find(d=>d.data===ORIGEM&&d.dataCompensada===DESTINO&&d.tipo==='compensacao'&&['trabalhado_vira_extra','nao_gera_debito'].includes(d.regra));
     if(!regra)return null;
