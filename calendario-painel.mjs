@@ -1,6 +1,6 @@
 import { iniciarCalendario } from './calendario.mjs';
 import { criarAcessoCalendario } from './calendario-acesso.mjs';
-import { prepararRegistrosCalendario, normalizarNomeCalendario } from './calendario-registros.mjs';
+import { prepararRegistrosCalendario, normalizarNomeCalendario, variantesDataCalendario } from './calendario-registros.mjs';
 
 export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n}) {
   if(!host) throw new Error('A aba Calendários não foi encontrada.');
@@ -37,7 +37,16 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
     if(snapshot.metadata.fromCache)throw new Error('Os pontos ainda não foram confirmados no servidor.');
     registrosAtualizados=prepararRegistrosCalendario(snapshot.docs.map(d=>({...d.data(),id:d.id})),nomeExibido);
   };
-  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros});
+  const conferirDia=async data=>{
+    const {getDocsFromServer,query,where}=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
+    // A validação de uma folga não precisa reler os anos de pontos da equipe.
+    // Inclui as grafias legadas aceitas pela tela Registros.
+    const snapshot=await getDocsFromServer(query(collection(db,'horas'),where('data','in',variantesDataCalendario(data))));
+    if(snapshot.metadata.fromCache)throw new Error('Os pontos deste dia ainda não foram confirmados no servidor.');
+    const base=estadoCalendario().registros.filter(r=>r.data!==data);
+    return prepararRegistrosCalendario([...base,...snapshot.docs.map(d=>({...d.data(),id:d.id}))],nomeExibido).filter(r=>r.data===data);
+  };
+  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros,conferirDia});
   acesso.observar(()=>calendario.atualizarSessao());
   return calendario;
 }
