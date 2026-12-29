@@ -2439,8 +2439,8 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
 
   <script type="module">
     import { cargaDoHistorico, hojeSP } from './jornada.mjs';
-    import { criarRegraCompensacao23 } from './compensacao-23.mjs';
-    const aplicarCompensacao23 = criarRegraCompensacao23();
+    import { criarRegraCompensacoesDezembro } from './compensacoes-dezembro.mjs';
+    const aplicarCompensacoesDezembro = criarRegraCompensacoesDezembro();
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore,
@@ -2466,8 +2466,8 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     const db = getFirestore(app);
 
     let registrosOriginais = [];
-    let compensacao23RegistrosNoServidor = false;
-    let compensacao23DatasNoServidor = false;
+    let compensacoesDezembroRegistrosNoServidor = false;
+    let compensacoesDezembroDatasNoServidor = false;
     let datasEspeciais = [];
     let ajustesHoras = [];
     let cargasFuncionarios = [];
@@ -3508,9 +3508,9 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     async function buscarRegistros() {
-      compensacao23RegistrosNoServidor = false;
+      compensacoesDezembroRegistrosNoServidor = false;
       const snapshot = await getDocs(collection(db, "horas"));
-      compensacao23RegistrosNoServidor = snapshot.metadata?.fromCache === false;
+      compensacoesDezembroRegistrosNoServidor = snapshot.metadata?.fromCache === false;
       registrosOriginais = [];
       const registrosUnificados = new Map();
 
@@ -3551,9 +3551,9 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     async function buscarDatasEspeciais() {
-      compensacao23DatasNoServidor = false;
+      compensacoesDezembroDatasNoServidor = false;
       const snapshot = await getDocs(collection(db, "datasEspeciais"));
-      compensacao23DatasNoServidor = snapshot.metadata?.fromCache === false;
+      compensacoesDezembroDatasNoServidor = snapshot.metadata?.fromCache === false;
       datasEspeciais = [];
 
       snapshot.forEach((docItem) => {
@@ -4634,8 +4634,8 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
 
     function calcularRegraDoDia(registro, minutosPrevistosPadrao) {
-      const compensacao23 = aplicarCompensacao23(registro, { registros: registrosOriginais, datasEspeciais, nomeExibido: obterNomeFuncionario, dadosConfirmadosNoServidor: compensacao23RegistrosNoServidor && compensacao23DatasNoServidor });
-      if (compensacao23) return compensacao23;
+      const compensacoesDezembro = aplicarCompensacoesDezembro(registro, { registros: registrosOriginais, datasEspeciais, nomeExibido: obterNomeFuncionario, obterJornada: obterMinutosPrevistosPorFuncionario, dadosConfirmadosNoServidor: compensacoesDezembroRegistrosNoServidor && compensacoesDezembroDatasNoServidor });
+      if (compensacoesDezembro) return compensacoesDezembro;
 
       const dataEspecial = getDataEspecial(registro.data);
       const sabado = ehSabado(registro.data);
@@ -7821,6 +7821,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     aplicarModoDaPagina();
     organizarLayoutChefia();
     carregarFuncionariosInativosLocais();
+    try {
     await buscarRegistros();
     await buscarDatasEspeciais();
     await buscarAjustesHoras();
@@ -7832,6 +7833,14 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     atualizarCampoCargaPersonalizada();
     atualizarCampoMesDescontoFolga();
     await carregarBancoHoras();
+    } catch (erroInicial) {
+      console.error('Leitura inicial incompleta.', erroInicial);
+      const avisoLeitura = document.createElement('p');
+      avisoLeitura.setAttribute('role', 'alert');
+      avisoLeitura.style.cssText = 'padding:16px;background:#fff3d7;color:#664a16';
+      avisoLeitura.textContent = 'Não foi possível carregar todos os dados do Firebase. Os totais não estão conferidos. Em Calendários, use Atualizar para tentar buscar os pontos novamente.';
+      document.body.prepend(avisoLeitura);
+    }
   
 
     try {
@@ -7845,7 +7854,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     try {
       const { instalarCalendarioPainel } = await import('./calendario-painel.mjs');
       const calendario = instalarCalendarioPainel({
-        db, collection, getDocs, doc,
+        db, collection, getDocs, doc, nomeExibido: obterNomeFuncionario,
         estado: () => ({ registros: registrosOriginais, cargas: cargasFuncionarios, especiais: datasEspeciais }),
         carga: obterCargaSemanalFuncionario, nomesIguais, hoje: hojeSP,
         host: document.getElementById('paginaCalendariosChefia'),

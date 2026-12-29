@@ -1,7 +1,8 @@
 import { iniciarCalendario } from './calendario.mjs';
 import { criarAcessoCalendario } from './calendario-acesso.mjs';
+import { prepararRegistrosCalendario, normalizarNomeCalendario } from './calendario-registros.mjs';
 
-export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta}) {
+export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n}) {
   if(!host) throw new Error('A aba Calendários não foi encontrada.');
   host.textContent='';
   const acesso=criarAcessoCalendario({app:db.app,host});
@@ -28,7 +29,15 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
       });
     }
   };
-  const calendario=iniciarCalendario({estado,carga,nomesIguais,hoje,host,somenteConsulta,repositorio});
+  let registrosAtualizados=null;
+  const estadoCalendario=()=>{const s=estado();return {...s,registros:registrosAtualizados||prepararRegistrosCalendario(s.registros,nomeExibido),cargas:s.cargas.map(c=>({...c,funcionario:nomeExibido(c.funcionario)}))};};
+  const recarregarRegistros=async()=>{
+    const {getDocsFromServer}=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
+    const snapshot=await getDocsFromServer(collection(db,'horas'));
+    if(snapshot.metadata.fromCache)throw new Error('Os pontos ainda não foram confirmados no servidor.');
+    registrosAtualizados=prepararRegistrosCalendario(snapshot.docs.map(d=>({...d.data(),id:d.id})),nomeExibido);
+  };
+  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros});
   acesso.observar(()=>calendario.atualizarSessao());
   return calendario;
 }
