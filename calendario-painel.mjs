@@ -14,19 +14,30 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
       return Object.fromEntries(resultado.docs.map(d=>{const item=d.data();try{item.historico=JSON.parse(item.historicoJson||'[]');if(!Array.isArray(item.historico))item.historico=[];}catch{item.historico=[];}delete item.historicoJson;return [d.id,item];}));
     },
     async salvar(id,item){
+      return repositorio.salvarLote([{id,item}]);
+    },
+    async salvarLote(itens){
       if(somenteConsulta||!acesso.autorizado())throw new Error('Entre com a conta de TI verificada para editar.');
+      if(!Array.isArray(itens)||!itens.length||itens.length>366||new Set(itens.map(i=>i.id)).size!==itens.length)throw new Error('Período inválido. Informe até 366 dias por cadastro.');
       const {runTransaction,serverTimestamp}=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
-      await runTransaction(db,async transacao=>{
-        const referencia=doc(db,'calendarioContextoDias',id),atual=await transacao.get(referencia);
+      const revisoes=await runTransaction(db,async transacao=>{
+        // Todas as leituras vêm antes das escritas: o período inteiro é atômico.
+        const lidos=[];
+        for(const {id,item} of itens){const referencia=doc(db,'calendarioContextoDias',id);lidos.push({referencia,item,atual:await transacao.get(referencia)});}
+        const novas=[];
+        for(const {referencia,item,atual} of lidos){
         const anterior=item.historico?.at(-1)?.atualizadoEm||null;
         if((atual.exists()?atual.data().atualizadoEm||null:null)!==anterior)throw new Error('Este dia foi atualizado em outra sessão. Recarregue o painel antes de editar.');
         const dados=Object.fromEntries(['escopo','data','funcionario','motivo','nome','observacao','ambito','origem'].filter(k=>typeof item[k]==='string').map(k=>[k,item[k]]));
-        const camposHistorico=['escopo','data','funcionario','motivo','nome','observacao','ambito','atualizadoEm'];
+        const camposHistorico=['escopo','data','funcionario','motivo','nome','observacao','ambito','origem','atualizadoEm'];
         dados.historicoJson=JSON.stringify((item.historico||[]).slice(-20).map(h=>Object.fromEntries(camposHistorico.filter(k=>typeof h[k]==='string').map(k=>[k,h[k]]))));
         dados.atualizadoEm='r:'+new Date().toISOString();dados.alteradoPor=acesso.auth.currentUser.uid;dados.alteradoEm=serverTimestamp();
         transacao.set(referencia,dados);
-        item.atualizadoEm=dados.atualizadoEm;
+        novas.push(dados.atualizadoEm);
+        }
+        return novas;
       });
+      itens.forEach(({item},i)=>{item.atualizadoEm=revisoes[i];});
     }
   };
   let registrosAtualizados=null;
