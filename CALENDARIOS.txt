@@ -1,0 +1,68 @@
+Calendários — Chefia e TI — dezembro/2026 em diante
+
+FRONTEND PREPARADO, AINDA NÃO PUBLICADO NO NETLIFY.
+
+JÁ APLICADO NO FIREBASE
+- Oito novas cargas de 42h vigentes a partir de 01/12/2026 para quem ainda estava
+  com 44h. Os três cadastros já em 42h foram preservados. Jornadas de 20h, 21h,
+  22h e todo o histórico anterior foram mantidos.
+- 24/12/2026 cadastrado em calendarioContextoDias como folga coletiva concedida
+  pela empresa. Não é feriado e não é um lançamento de crédito ou débito.
+- Acesso a calendarioContextoDias restrito à conta naaycordeiro.21@gmail.com,
+  com e-mail verificado e provedor de e-mail/senha. Regras anteriores preservadas.
+- Google não habilitado. O provedor preexistente de e-mail/senha foi mantido.
+  Nenhuma senha foi criada ou acessada nesta atualização.
+
+NOVA INTERFACE
+- Aba Calendários na navegação da Chefia e do TI.
+- Chefia consulta; TI edita os motivos após entrar na conta autorizada.
+- Calendário mensal, resumo semanal, dias coletivos e pendências em áreas separadas.
+- 24/12 como folga para todos, 25/12 Natal, fins de semana identificados.
+- Motivos individuais e dias coletivos em cadastro separado dos pontos e ajustes.
+- Referência semanal bruta: não é meta líquida após abonos nem saldo do banco.
+
+PRIMEIRO ACESSO PARA EDITAR MOTIVOS
+Após a publicação, abra TI > Calendários > Entrar. Sua conta ainda não tem
+cadastro no Firebase Authentication deste projeto. Digite uma senha escolhida
+por você e use Criar acesso e enviar verificação. Abra o e-mail recebido e
+verifique o endereço. Volte ao painel e use Já verifiquei o e-mail.
+Esse procedimento usa e-mail/senha; não habilita login Google.
+Somente a conta verificada indicada acima poderá acessar os motivos privados.
+
+PUBLICAÇÃO
+Atualizar os dois HTML e manter os módulos desta pasta no mesmo diretório.
+Preservar index.html e outros arquivos do site. Os módulos precisam de servidor:
+os painéis completos não são para abrir por file://. O arquivo independente
+ABRIR-CALENDARIO.html é a prévia local para abrir com dois cliques.
+firestore.rules registra o protótipo de regras já validado e aplicado. Não é
+necessário republicar regras junto com o site. Rever antes de ampliar acessos.
+
+PRÉVIA LOCAL
+ABRIR-CALENDARIO.html contém pontos consultados em 28/12/2026 e as cargas
+atualizadas nesta conversa. Motivos editados nessa prévia ficam apenas no
+navegador, sem sincronizar. Exporte para guardar uma cópia. Rascunhos locais
+não são importados automaticamente para a versão online.
+
+VALIDAÇÃO
+- 22 simulações de regras: conta correta, outra conta, não verificado, sem login,
+  provedor diferente, criação/edição válidas, dados inválidos e exclusão bloqueada.
+- Sintaxe dos scripts dos dois painéis e módulos.
+- Fórmulas originais de cálculo preservadas byte a byte.
+- Calendário completo, virada do ano, motivos por pessoa, feriados para todos,
+  persistência local, falhas de armazenamento e intervalos sobrepostos.
+- Prévia mensal aberta e conferida visualmente no Edge com 42h e folga de 24/12.
+- Cadastro e verificação da senha ficam a cargo da usuária, no primeiro acesso.
+  Login real e gravação pelo novo painel dependem dessa etapa e da publicação.
+
+ESCOPO DOS VALORES
+Pontos e lançamentos de extras, pagamentos e ajustes não foram editados.
+A carga de 42h altera a referência de dezembro em diante; por isso os totais
+calculados pelo sistema podem mudar ao atualizar os dados. Nenhum valor de saldo
+foi sobrescrito manualmente. Os motivos do calendário, isoladamente, não alteram
+o banco de horas.
+
+FERIADOS
+Feriados fixos nacionais/BA/Catu incluídos para 2027. Municipais com referência
+no TJBA 09/2026: 24/06, 26/06 e 26/07; conferir mudanças antes de fechar 2027.
+Datas móveis e pontos facultativos precisam de confirmação específica.
+https://www7.tjba.jus.br/secao/arquivo/9/41226/DJ%2009.2026%20-%20Texto%20compilado.pdf

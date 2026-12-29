@@ -5586,6 +5586,7 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
         funcionarios: ["Funcionários", "Cadastros, instituição, departamento e situação de ativos e inativos."],
         cargas: ["Cargas horárias", "Defina 44h, 40h, 22h ou jornadas específicas por funcionário."],
         pagamentos: ["Pagamentos e ajustes", "Registre horas pagas, folgas e ajustes no mês correto."],
+        calendarios: ["Calendários", "Jornada individual, motivos e dias da empresa."],
         datas: ["Datas especiais", "Sábados letivos, compensações e regras de dias especiais."],
         departamentos: ["Departamentos", "Veja a equipe agrupada por setor e identifique extras pendentes."],
         extras: ["Extras pendentes", "Confira por departamento quem ainda tem horas extras em aberto."],
@@ -5640,6 +5641,7 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
         <button data-ti-nav="funcionarios" onclick="abrirPaginaTI('funcionarios')"><i class="fas fa-users"></i><span>Funcionários</span></button>
         <button data-ti-nav="cargas" onclick="abrirPaginaTI('cargas')"><i class="fas fa-clock"></i><span>Cargas horárias</span></button>
         <button data-ti-nav="pagamentos" onclick="abrirPaginaTI('pagamentos')"><i class="fas fa-money-check-dollar"></i><span>Pagamentos / ajustes</span></button>
+        <button data-ti-nav="calendarios" onclick="abrirPaginaTI('calendarios')"><i class="fas fa-calendar-days"></i><span>Calendários</span></button>
         <button data-ti-nav="datas" onclick="abrirPaginaTI('datas')"><i class="fas fa-calendar-days"></i><span>Datas especiais</span></button>
         <button data-ti-nav="departamentos" onclick="abrirPaginaTI('departamentos')"><i class="fas fa-building"></i><span>Departamentos</span></button>
         <button data-ti-nav="extras" onclick="abrirPaginaTI('extras')"><i class="fas fa-hourglass-half"></i><span>Extras pendentes</span></button>
@@ -5664,6 +5666,8 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       const pCarga=criarPagina("tiPageCargas","cargas");
       const pPag=criarPagina("tiPagePagamentos","pagamentos");
       const pDatas=criarPagina("tiPageDatas","datas");
+      const pCalendarios=criarPagina("tiPageCalendarios","calendarios");
+      pCalendarios.innerHTML="<p>Carregando calendários…</p>";
       const pDep=criarPagina("tiPageDepartamentos","departamentos");
       const pExtras=criarPagina("tiPageExtras","extras");
       const pGest=criarPagina("tiPageGestao","gestao");
@@ -6879,6 +6883,25 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       iniciarAulasPagas({db, collection, getDocs, setDoc, doc, somenteConsulta:false});
     } catch (erroAulas) {
       console.error('Não foi possível abrir a consulta de aulas pagas.', erroAulas);
+    }
+
+    // Calendário independente: não modifica as fórmulas do banco de horas.
+    try {
+      const { instalarCalendarioPainel } = await import('./calendario-painel.mjs');
+      const calendario = instalarCalendarioPainel({
+        db, collection, getDocs, doc,
+        estado: () => ({ registros: registrosOriginais, cargas: cargasFuncionarios, especiais: datasEspeciais }),
+        carga: obterCargaSemanalFuncionario, nomesIguais, hoje: hojeSP,
+        host: document.getElementById('tiPageCalendarios'),
+        somenteConsulta: false
+      });
+      document.addEventListener('click', event => {
+        if (event.target.closest('[data-ti-nav="calendarios"]')) calendario.atualizar();
+      });
+    } catch (erroCalendario) {
+      console.error('Não foi possível carregar Calendários.', erroCalendario);
+      const aba = document.getElementById('tiPageCalendarios');
+      if (aba) aba.textContent = 'Não foi possível carregar o calendário. Atualize a página.';
     }
 </script>
 </body>
