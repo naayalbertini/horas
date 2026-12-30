@@ -311,7 +311,7 @@ service cloud.firestore {
     }
 
     // Modelo: calendarioContextoDias/{id}
-    // Obrigatorios: escopo (enum), data (ISO >= 2026-12-01), atualizadoEm
+    // Obrigatorios: escopo (enum), data (ISO; ferias desde 2026-01-01, outros motivos desde 2026-12-01), atualizadoEm
     // (ISO textual, max 34), alteradoPor (UID do editor, max 128), historicoJson
     // (historico administrativo serializado, max 20000 caracteres).
     // Opcionais: funcionario (150), motivo (enum), nome (100), observacao (300),
@@ -336,7 +336,12 @@ service cloud.firestore {
         d.escopo in ['individual', 'feriado', 'folga_coletiva'] &&
         d.data is string && d.data.size() == 10 &&
         d.data.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
-        d.data >= '2026-12-01' && docId.matches('.*__' + d.data + '$') &&
+        (d.data >= '2026-12-01' ||
+          (d.data >= '2026-01-01' && d.escopo == 'individual' &&
+            (d.get('motivo','') == 'ferias' ||
+              (d.get('motivo','') == '' && resource != null &&
+                (resource.data.get('motivo','') == 'ferias' || resource.data.get('origem','').matches('^ferias:.*')))))) &&
+        docId.matches('.*__' + d.data + '$') &&
         d.atualizadoEm is string && d.atualizadoEm.size() <= 34 &&
         d.atualizadoEm.matches('^r:[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}.*Z$') &&
         d.alteradoPor is string && d.alteradoPor.size() > 0 && d.alteradoPor.size() <= 128 &&
@@ -372,7 +377,7 @@ service cloud.firestore {
       return d.keys().hasAll(['funcionario','data','ativo','origem','alteradoPor','alteradoEm']) &&
         d.keys().hasOnly(['funcionario','data','ativo','origem','alteradoPor','alteradoEm']) &&
         d.funcionario is string && d.funcionario.size() > 0 && d.funcionario.size() <= 150 &&
-        d.data is string && d.data >= '2026-12-01' &&
+        d.data is string && d.data >= '2026-01-01' &&
         d.data.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
         docId.matches('.*__'+d.data+'$') && d.ativo is bool &&
         d.origem is string && d.origem.size() <= 200 && d.origem.matches('^ferias:.*') &&
