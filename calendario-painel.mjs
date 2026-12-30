@@ -2,7 +2,7 @@ import { iniciarCalendario } from './calendario.mjs';
 import { criarAcessoCalendario } from './calendario-acesso.mjs';
 import { prepararRegistrosCalendario, normalizarNomeCalendario, variantesDataCalendario } from './calendario-registros.mjs';
 
-export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n,departamento=()=> 'Sem departamento',resumoMensal=null,recarregarDados=null,acessoExistente=null}) {
+export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n,departamento=()=> 'Sem departamento',resumoMensal=null,recarregarDados=null,acessoExistente=null,funcionarioAtivo=null,prepararFolgas=null}) {
   if(!host) throw new Error('A aba Calendários não foi encontrada.');
   host.textContent='';
   const acesso=acessoExistente||criarAcessoCalendario({app:db.app,host});
@@ -66,7 +66,7 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
     const base=estadoCalendario().registros.filter(r=>r.data!==data);
     return prepararRegistrosCalendario([...base,...snapshot.docs.map(d=>({...d.data(),id:d.id}))],nomeExibido).filter(r=>r.data===data);
   };
-  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros,conferirDia,departamento,resumoMensal});
+  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros,conferirDia,departamento,resumoMensal,funcionarioAtivo,prepararFolgas});
   acesso.observar(()=>calendario.atualizarSessao());
   return calendario;
 }

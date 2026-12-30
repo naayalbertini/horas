@@ -2065,11 +2065,11 @@
       localStorage.setItem("cargasFuncionariosLocal", JSON.stringify(lista));
     }
 
-    async function buscarFuncionariosMeta() {
+    async function buscarFuncionariosMeta({exigirServidor=false}={}) {
       funcionariosMeta = [];
 
       try {
-        const snapshot = await getDocs(collection(db, "funcionarios"));
+        const snapshot = exigirServidor ? await (await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js")).getDocsFromServer(collection(db, "funcionarios")) : await getDocs(collection(db, "funcionarios"));
         snapshot.forEach((docItem) => {
           const d = docItem.data();
           funcionariosMeta.push({
@@ -2084,6 +2084,7 @@
           });
         });
       } catch (error) {
+        if(exigirServidor)throw error;
         console.error("Erro ao carregar funcionários:", error);
         alert("O Firebase bloqueou a leitura da coleção 'funcionarios'. Atualize as regras do Firestore para liberar essa coleção.");
       }
@@ -6943,6 +6944,8 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       const { instalarCalendarioPainel } = await import('./calendario-painel.mjs');
       const calendario = instalarCalendarioPainel({
         acessoExistente: acessoTI,
+        funcionarioAtivo: nome => !!obterPerfilFuncionario(nome) && !funcionarioEstaInativoBanco(nome),
+        prepararFolgas: async () => { carregarFuncionariosInativosLocais(); await buscarFuncionariosMeta({exigirServidor:true}); },
         db, collection, getDocs, doc, nomeExibido: obterNomeFuncionario,
         estado: () => ({ registros: registrosOriginais, cargas: cargasFuncionarios, especiais: datasEspeciais, confirmado: dadosCalendarioConferidos }),
         carga: obterCargaSemanalFuncionario, nomesIguais, hoje: hojeSP,
