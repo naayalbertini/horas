@@ -1362,6 +1362,10 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+    const { instalarAcessoSistema } = await import('./acesso-sistema.mjs');
+    const acessoRegistrosHost = document.createElement('div');acessoRegistrosHost.id='registros-acesso-ti';acessoRegistrosHost.style.cssText='max-width:1100px;margin:16px auto;padding:0 16px';document.body.prepend(acessoRegistrosHost);
+    const acessoRegistros=instalarAcessoSistema({app,host:acessoRegistrosHost});
+    acessoRegistros.observar(()=>{const botao=document.getElementById('btnSalvar');if(botao){botao.disabled=!acessoRegistros.autorizado();botao.title=acessoRegistros.autorizado()?'Salvar registro':'Entre na conta de TI para registrar ou alterar pontos.';}});
 
     let blocos = 0;
     let todosOsRegistros = []; 

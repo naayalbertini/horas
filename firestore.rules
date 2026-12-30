@@ -259,50 +259,50 @@ service cloud.firestore {
 
     match /horas/{docId} {
       allow read: if true;
-      allow create, update: if isValidHora();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidHora();
+      allow delete: if isCalendarioTI();
     }
 
     match /datasEspeciais/{docId} {
       allow read: if true;
-      allow create, update: if isValidDataEspecial();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidDataEspecial();
+      allow delete: if isCalendarioTI();
     }
 
     match /ajustesHoras/{docId} {
       allow read: if true;
-      allow create, update: if isValidAjusteHora();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidAjusteHora();
+      allow delete: if isCalendarioTI();
     }
 
     match /cargasFuncionarios/{docId} {
       allow read: if true;
-      allow create, update: if isValidCargaFuncionario();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidCargaFuncionario();
+      allow delete: if isCalendarioTI();
     }
 
     match /funcionarios/{docId} {
       allow read: if true;
-      allow create, update: if isValidFuncionario();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidFuncionario();
+      allow delete: if isCalendarioTI();
     }
 
     match /tratativasHorasPDF/{docId} {
       allow read: if true;
-      allow create, update: if isValidTratativaHorasPDF();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidTratativaHorasPDF();
+      allow delete: if isCalendarioTI();
     }
 
     match /fechamentosMensais/{docId} {
       allow read: if true;
-      allow create, update: if isValidFechamentoMensal();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidFechamentoMensal();
+      allow delete: if isCalendarioTI();
     }
 
     match /historicoTratativasHoras/{docId} {
       allow read: if true;
-      allow create, update: if isValidHistoricoTratativa();
-      allow delete: if true;
+      allow create, update: if isCalendarioTI() && isValidHistoricoTratativa();
+      allow delete: if isCalendarioTI();
     }
 
     match /usuarios/{uid} {

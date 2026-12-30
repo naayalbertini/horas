@@ -2,12 +2,13 @@ import { iniciarCalendario } from './calendario.mjs';
 import { criarAcessoCalendario } from './calendario-acesso.mjs';
 import { prepararRegistrosCalendario, normalizarNomeCalendario, variantesDataCalendario } from './calendario-registros.mjs';
 
-export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n}) {
+export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga,nomesIguais,hoje,host,somenteConsulta,nomeExibido=n=>n,departamento=()=> 'Sem departamento',resumoMensal=null,recarregarDados=null,acessoExistente=null}) {
   if(!host) throw new Error('A aba Calendários não foi encontrada.');
   host.textContent='';
-  const acesso=criarAcessoCalendario({app:db.app,host});
+  const acesso=acessoExistente||criarAcessoCalendario({app:db.app,host});
   const repositorio={
     autorizado:acesso.autorizado,
+    entrar:()=>acesso.abrir?.(),
     async carregar(){
       if(!acesso.autorizado())return {};
       const resultado=await getDocs(collection(db,'calendarioContextoDias'));
@@ -43,6 +44,7 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
   let registrosAtualizados=null;
   const estadoCalendario=()=>{const s=estado();return {...s,registros:registrosAtualizados||prepararRegistrosCalendario(s.registros,nomeExibido),cargas:s.cargas.map(c=>({...c,funcionario:nomeExibido(c.funcionario)}))};};
   const recarregarRegistros=async()=>{
+    if(recarregarDados){await recarregarDados();registrosAtualizados=null;return;}
     const {getDocsFromServer}=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
     const snapshot=await getDocsFromServer(collection(db,'horas'));
     if(snapshot.metadata.fromCache)throw new Error('Os pontos ainda não foram confirmados no servidor.');
@@ -57,7 +59,7 @@ export function instalarCalendarioPainel({db,collection,getDocs,doc,estado,carga
     const base=estadoCalendario().registros.filter(r=>r.data!==data);
     return prepararRegistrosCalendario([...base,...snapshot.docs.map(d=>({...d.data(),id:d.id}))],nomeExibido).filter(r=>r.data===data);
   };
-  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros,conferirDia});
+  const calendario=iniciarCalendario({estado:estadoCalendario,carga,nomesIguais:(a,b)=>normalizarNomeCalendario(a)===normalizarNomeCalendario(b),hoje,host,somenteConsulta,repositorio,recarregarRegistros,conferirDia,departamento,resumoMensal});
   acesso.observar(()=>calendario.atualizarSessao());
   return calendario;
 }
