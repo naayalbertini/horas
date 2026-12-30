@@ -6952,6 +6952,7 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       });
       calendario.moverAdministrativo({ferias:document.getElementById("tiPageFerias"),folgas:document.getElementById("tiPageFolgas")});
       window.calendarioTIControle = calendario;
+      if(window.location.hash==="#ferias")abrirPaginaTI("ferias");
       if (tiPaginaAtualV4 === "calendarios") calendario.abrirArea("calendario");
     } catch (erroCalendario) {
       console.error('Não foi possível carregar Calendários.', erroCalendario);
