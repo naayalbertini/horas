@@ -26,7 +26,7 @@ export function opcoesPessoasPorDepartamento(nomes,departamento){
 export function diasPeriodoFerias(inicio,fim){
  const valido=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&iso(dataLocal(s))===s;
  if(!valido(inicio)||!valido(fim)||inicio<'2026-12-01'||fim<inicio)throw new Error('Informe um período válido a partir de dezembro/2026.');
- const dias=[];for(let d=dataLocal(inicio);iso(d)<=fim;d.setDate(d.getDate()+1)){if(dias.length>=366)throw new Error('Informe até 366 dias por cadastro.');dias.push(iso(d));}return dias;
+ const dias=[];for(let d=dataLocal(inicio);iso(d)<=fim;d.setDate(d.getDate()+1)){if(dias.length>=250)throw new Error('Informe até 250 dias por cadastro.');dias.push(iso(d));}return dias;
 }
 export function agruparFerias(anotacoes){
  const grupos=new Map();

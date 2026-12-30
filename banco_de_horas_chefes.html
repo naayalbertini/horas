@@ -1971,6 +1971,10 @@
     body.visualizando-extras-chefia .container > .chefia-overview-heading-v14, body.visualizando-extras-chefia #chefiaResumoEquipeV14,
     body.visualizando-inativos-chefia .container > .chefia-overview-heading-v14, body.visualizando-inativos-chefia #chefiaResumoEquipeV14 {display:none!important;}
 
+#paginaFeriasChefia[hidden]{display:none!important}
+body.modo-chefia.visualizando-ferias-chefia .container > :not(.chefia-nav-v5):not(.topo):not(#paginaFeriasChefia){display:none!important}
+body.modo-chefia.visualizando-ferias-chefia .container > #paginaFeriasChefia{display:block!important;grid-column:2!important;min-width:0}
+@media(max-width:760px){body.modo-chefia.visualizando-ferias-chefia .container > #paginaFeriasChefia{grid-column:auto!important}}
 #paginaCalendariosChefia[hidden]{display:none!important}
 body.modo-chefia.visualizando-calendarios-chefia .container > :not(.chefia-nav-v5):not(.topo):not(#paginaCalendariosChefia){display:none!important}
 body.modo-chefia.visualizando-calendarios-chefia .container > #paginaCalendariosChefia{display:block!important;grid-column:2!important;min-width:0}
@@ -1980,7 +1984,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
 </head>
 <body class="modo-chefia">
   <div class="container">
-<section id="paginaCalendariosChefia" hidden><p>Carregando calendários…</p></section>
+<section id="paginaFeriasChefia" hidden><p>Carregando férias da equipe…</p></section><section id="paginaCalendariosChefia" hidden><p>Carregando calendários…</p></section>
     <div class="topo">
       <h1><i class="fas fa-business-time"></i> Banco de Horas <span id="modoBadge" class="modo-badge">Chefia</span></h1>
       <div class="topo-acoes">
@@ -4135,6 +4139,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
         departamentos: ["Departamentos", "Consulte saldos e registros agrupados por setor."],
         extras: ["Extras pendentes", "Monitore por departamento quem ainda tem horas extras em aberto."],
         calendarios: ["Calendários", "Jornada individual, motivos e dias da empresa."],
+        ferias: ["Férias da equipe", "Consulte funcionários e períodos de férias. Alterações são feitas no TI."],
         gestao: ["Gestão", "Pagamentos, tratativas, pendências e histórico em um só lugar."],
         inativos: ["Funcionários inativos", "Pessoas que não fazem mais parte da equipe, com histórico preservado."]
       };
@@ -4180,6 +4185,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
           <button type="button" data-chefia-aba="departamentos" onclick="abrirPaginaDepartamentosChefia()"><i class="fas fa-building"></i><span>Departamentos</span></button>
           <button type="button" data-chefia-aba="extras" onclick="abrirPaginaExtrasChefia()"><i class="fas fa-hourglass-half"></i><span>Extras pendentes</span></button>
           <button type="button" data-chefia-aba="calendarios" onclick="abrirPaginaCalendariosChefia()"><i class="fas fa-calendar-days"></i><span>Calendários</span></button>
+          <button type="button" data-chefia-aba="ferias" onclick="abrirPaginaFeriasChefia()"><i class="fas fa-umbrella-beach"></i><span>Férias da equipe</span></button>
           <button type="button" data-chefia-aba="gestao" onclick="abrirPaginaGestaoChefia()"><i class="fas fa-list-check"></i><span>Gestão</span></button>
           <button type="button" data-chefia-aba="inativos" onclick="abrirPaginaInativosChefia()"><i class="fas fa-user-slash"></i><span>Inativos</span></button>
           <div class="nav-bottom-v5">
@@ -7807,13 +7813,19 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     document.querySelector('.topo')?.appendChild(atualizarDadosChefia);
 
 
+    window.abrirPaginaFeriasChefia = function() {
+      document.body.classList.remove('visualizando-calendarios-chefia','visualizando-gestao-chefia','visualizando-departamentos-chefia','visualizando-inativos-chefia','visualizando-extras-chefia');document.getElementById('paginaCalendariosChefia').hidden=true;
+      document.body.classList.add('visualizando-ferias-chefia');document.getElementById('paginaFeriasChefia').hidden=false;marcarAbaChefia('ferias');window.feriasChefiaControle?.atualizar();
+    };
     window.abrirPaginaCalendariosChefia = function() {
+      document.body.classList.remove('visualizando-gestao-chefia','visualizando-departamentos-chefia','visualizando-inativos-chefia','visualizando-extras-chefia');
       document.body.classList.add('visualizando-calendarios-chefia');
       document.getElementById('paginaCalendariosChefia').hidden = false;
       marcarAbaChefia('calendarios');
     };
     document.addEventListener('click', event => {
       const botao = event.target.closest('[data-chefia-aba]');
+      if(botao&&botao.dataset.chefiaAba!=='ferias'){document.body.classList.remove('visualizando-ferias-chefia');document.getElementById('paginaFeriasChefia').hidden=true;}
       if (botao && botao.dataset.chefiaAba !== 'calendarios') {
         document.body.classList.remove('visualizando-calendarios-chefia');
         document.getElementById('paginaCalendariosChefia').hidden = true;
@@ -7864,6 +7876,11 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
       const detalhe = construirEstruturaDetalhada({ [nome]: registros }, ajustes)[0];
       return { confirmado: true, previsto: detalhe.totalPrevisto, extras: detalhe.totalExtras, negativas: detalhe.totalNegativas, ajustes: detalhe.totalAjustes, saldo: detalhe.saldoFinal };
     }
+    try {
+      const { iniciarFeriasChefia } = await import('./ferias-chefia.mjs');
+      window.feriasChefiaControle = iniciarFeriasChefia({db,collection,host:document.getElementById('paginaFeriasChefia'),departamento:obterDepartamentoFuncionario,hoje:hojeSP});
+      if(document.body.classList.contains('visualizando-ferias-chefia'))void window.feriasChefiaControle.atualizar();
+    } catch(erroFerias) {document.getElementById('paginaFeriasChefia').textContent='Não foi possível carregar a consulta de férias. Atualize a página.';console.error(erroFerias);}
     // Calendário independente: não modifica as fórmulas do banco de horas.
     try {
       const { instalarCalendarioPainel } = await import('./calendario-painel.mjs');

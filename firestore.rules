@@ -365,6 +365,27 @@ service cloud.firestore {
 
 
 
+    // Consulta publica solicitada para Ferias na Chefia. Somente nome e dia.
+    // Observacoes e historico continuam exclusivamente em calendarioContextoDias.
+    function isValidFeriasPublicas(docId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['funcionario','data','ativo','origem','alteradoPor','alteradoEm']) &&
+        d.keys().hasOnly(['funcionario','data','ativo','origem','alteradoPor','alteradoEm']) &&
+        d.funcionario is string && d.funcionario.size() > 0 && d.funcionario.size() <= 150 &&
+        d.data is string && d.data >= '2026-12-01' &&
+        d.data.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+        docId.matches('.*__'+d.data+'$') && d.ativo is bool &&
+        d.origem is string && d.origem.size() <= 200 && d.origem.matches('^ferias:.*') &&
+        d.alteradoPor == request.auth.uid && d.alteradoEm is timestamp && d.alteradoEm == request.time;
+    }
+    match /feriasCalendarioPublico/{docId} {
+      allow read: if true;
+      allow create: if isCalendarioTI() && isValidFeriasPublicas(docId);
+      allow update: if isCalendarioTI() && isValidFeriasPublicas(docId) &&
+        request.resource.data.funcionario == resource.data.funcionario && request.resource.data.data == resource.data.data;
+      allow delete: if false;
+    }
+
     // Bloqueia qualquer coleção não listada acima
     match /{document=**} {
       allow read, write: if false;
