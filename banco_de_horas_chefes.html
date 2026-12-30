@@ -2465,6 +2465,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    let dadosCalendarioConferidos = false;
     let registrosOriginais = [];
     let compensacoesDezembroRegistrosNoServidor = false;
     let compensacoesDezembroDatasNoServidor = false;
@@ -7830,6 +7831,7 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     await buscarTratativasHorasPDF();
     await buscarFechamentosMensais();
     await buscarHistoricoTratativas();
+    dadosCalendarioConferidos = compensacoesDezembroRegistrosNoServidor && compensacoesDezembroDatasNoServidor;
     atualizarCampoCargaPersonalizada();
     atualizarCampoMesDescontoFolga();
     await carregarBancoHoras();
@@ -7843,20 +7845,33 @@ body.modo-chefia.visualizando-calendarios-chefia #calendario-consulta{margin:0;m
     }
   
 
-    try {
-      const { iniciarAulasPagas } = await import('./aulas-pagas.mjs');
-      iniciarAulasPagas({db, collection, getDocs, setDoc, doc, somenteConsulta:true});
-    } catch (erroAulas) {
-      console.error('Não foi possível abrir a consulta de aulas pagas.', erroAulas);
+    async function recarregarDadosCalendario() {
+      dadosCalendarioConferidos = false;
+      await buscarRegistros();
+      await buscarDatasEspeciais();
+      await buscarAjustesHoras();
+      await buscarCargasFuncionarios();
+      await buscarFuncionariosMeta();
+      dadosCalendarioConferidos = compensacoesDezembroRegistrosNoServidor && compensacoesDezembroDatasNoServidor;
+      if (!dadosCalendarioConferidos) throw new Error('Os dados do resumo mensal ainda não foram confirmados no servidor.');
     }
-
+    function obterResumoMensalCalendario(funcionario, mes, registrosCalendario) {
+      if (!dadosCalendarioConferidos || !/^\d{4}-\d{2}$/.test(mes)) return { confirmado: false };
+      const nome = obterNomeFuncionario(funcionario);
+      const registros = registrosCalendario.filter(r => nomesIguais(obterNomeFuncionario(r.funcionario), nome) && r.data.startsWith(mes))
+        .map(r => ({ ...r, funcionario: nome, duracaoMinutos: calcularDuracaoTotal(r.horarios) }));
+      const ajustes = ajustesHoras.filter(a => nomesIguais(obterNomeFuncionario(a.funcionario), nome) && obterDataReferenciaAjuste(a).startsWith(mes));
+      const detalhe = construirEstruturaDetalhada({ [nome]: registros }, ajustes)[0];
+      return { confirmado: true, previsto: detalhe.totalPrevisto, extras: detalhe.totalExtras, negativas: detalhe.totalNegativas, ajustes: detalhe.totalAjustes, saldo: detalhe.saldoFinal };
+    }
     // Calendário independente: não modifica as fórmulas do banco de horas.
     try {
       const { instalarCalendarioPainel } = await import('./calendario-painel.mjs');
       const calendario = instalarCalendarioPainel({
         db, collection, getDocs, doc, nomeExibido: obterNomeFuncionario,
-        estado: () => ({ registros: registrosOriginais, cargas: cargasFuncionarios, especiais: datasEspeciais }),
+        estado: () => ({ registros: registrosOriginais, cargas: cargasFuncionarios, especiais: datasEspeciais, confirmado: dadosCalendarioConferidos }),
         carga: obterCargaSemanalFuncionario, nomesIguais, hoje: hojeSP,
+        departamento: obterDepartamentoFuncionario, resumoMensal: obterResumoMensalCalendario, recarregarDados: recarregarDadosCalendario,
         host: document.getElementById('paginaCalendariosChefia'),
         somenteConsulta: true
       });
