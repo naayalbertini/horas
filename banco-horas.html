@@ -2198,6 +2198,8 @@
       window.aplicarFiltrosGestao();
     };
 
+    let funcionariosTIStatus = "ativos";
+
     function renderizarFuncionariosAdmin() {
       const container = document.getElementById("listaFuncionariosAdmin");
       if (!container) return;
@@ -2215,11 +2217,11 @@
         const cpf = perfil?.cpf || "";
         const departamento = perfil?.departamento || "";
         const empresa = perfil?.empresa || "";
-        const ativo = perfil?.ativo !== false;
-        const dataAfastamento = perfil?.dataAfastamento || "";
+        const ativo = !funcionarioEstaInativoBanco(nomeOriginal);
+        const dataAfastamento = obterDataAfastamentoFuncionario(nomeOriginal);
 
         return `
-          <tr>
+          <tr data-funcionario-status="${ativo ? 'ativos' : 'inativos'}">
             <td>${escaparHTML(nomeOriginal)}</td>
             <td><input type="text" id="nome_${id}" value="${escaparHTML(nomeExibicao)}" placeholder="Nome para relatório"></td>
             <td><input type="text" id="cpf_${id}" value="${escaparHTML(cpf)}" placeholder="000.000.000-00"></td>
@@ -2251,6 +2253,8 @@
           </table>
         </div>
       `;
+      container.insertAdjacentHTML("beforeend", '<p id="tiFuncionariosVazio" role="status" hidden></p>');
+      if(window.filtrarFuncionariosTI)window.filtrarFuncionariosTI(funcionariosTIStatus);
       const cabecalho = container.querySelector("thead tr");
       if (cabecalho) {
         cabecalho.innerHTML = "<th>Nome no ponto</th><th>Nome exibido</th><th>CPF</th><th>Departamento</th><th>Empresa</th><th>Status</th><th>Afastamento</th><th>Acao</th>";
@@ -5718,8 +5722,9 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
       if(resumo) pResumo.appendChild(resumo); if(filtroPrincipal) pResumo.appendChild(filtroPrincipal);
       const resumoEquipe=document.createElement("div");resumoEquipe.id="tiResumoEquipe";pResumo.appendChild(resumoEquipe);
 
-      pFunc.innerHTML=`<div class="ti-section-heading-v4"><div><h2>Cadastro da equipe</h2><p>Mantenha instituição, departamento, CPF e situação atualizados.</p></div></div><div id="tiResumoFuncionarios" class="ti-func-summary-v4"></div><div class="ti-toolbar-v4"><button class="ativo" onclick="filtrarFuncionariosTI('todos',this)">Todos</button><button onclick="filtrarFuncionariosTI('ativos',this)">Ativos</button><button onclick="filtrarFuncionariosTI('inativos',this)">Inativos</button></div>`;
+      pFunc.innerHTML=`<div class="ti-section-heading-v4"><div><h2>Cadastro da equipe</h2><p>Mantenha instituição, departamento, CPF e situação atualizados.</p></div></div><div id="tiResumoFuncionarios" class="ti-func-summary-v4"></div><div class="ti-toolbar-v4"><button type="button" class="ativo" data-funcionario-aba="ativos" aria-pressed="true" onclick="filtrarFuncionariosTI('ativos')">Funcionários ativos</button><button type="button" data-funcionario-aba="inativos" aria-pressed="false" onclick="filtrarFuncionariosTI('inativos')">Funcionários inativos</button></div>`;
       if(blocoFunc) pFunc.appendChild(blocoFunc);
+      window.filtrarFuncionariosTI?.(funcionariosTIStatus);
 
       pCarga.innerHTML=`<div class="ti-section-heading-v4"><div><h2>Carga horária individual</h2><p>A carga de cada pessoa prevalece sobre a carga padrão.</p></div></div>`;if(blocoCarga)pCarga.appendChild(blocoCarga);
       pPag.innerHTML=`<div class="ti-section-heading-v4"><div><h2>Pagamentos e ajustes</h2><p>O mês de referência define exatamente onde o saldo será abatido.</p></div></div><div id="tiResumoPagamentos" class="ti-payment-summary-v4"></div>`;if(blocoPag)pPag.appendChild(blocoPag);if(listaAjustes)pPag.appendChild(listaAjustes);
@@ -5776,7 +5781,13 @@ window.__legacyGerarPDFFuncionario = function(indexFuncionario) {
     }
 
     function atualizarResumoFuncionariosTI(){const c=document.getElementById("tiResumoFuncionarios");if(!c)return;const nomes=obterNomesFuncionariosSistema();const ativos=nomes.filter(n=>!funcionarioEstaInativoBanco(n));const inativos=nomes.filter(n=>funcionarioEstaInativoBanco(n));const gaudi=nomes.filter(n=>obterEmpresaCodigoFuncionario(n)==='gaudi');const tracos=nomes.filter(n=>obterEmpresaCodigoFuncionario(n)==='tracos');c.innerHTML=`<div><small>Total cadastrado</small><strong>${nomes.length}</strong></div><div><small>Ativos</small><strong>${ativos.length}</strong></div><div><small>Inativos</small><strong>${inativos.length}</strong></div><div><small>GAUDÍ / TRAÇOS</small><strong>${gaudi.length} / ${tracos.length}</strong></div>`;}
-    window.filtrarFuncionariosTI=function(status,btn){document.querySelectorAll('#tiPageFuncionarios .ti-toolbar-v4 button').forEach(b=>b.classList.remove('ativo'));btn?.classList.add('ativo');document.querySelectorAll('#listaFuncionariosAdmin tbody tr').forEach(tr=>{const sel=tr.querySelector('select[id^="ativo_"]');const ativo=sel?sel.value==='true':true;tr.style.display=status==='todos'||(status==='ativos'&&ativo)||(status==='inativos'&&!ativo)?'':'none';});};
+    window.filtrarFuncionariosTI=function(status){
+      funcionariosTIStatus=status==='inativos'?'inativos':'ativos';
+      document.querySelectorAll('#tiPageFuncionarios [data-funcionario-aba]').forEach(b=>{const selecionado=b.dataset.funcionarioAba===funcionariosTIStatus;b.classList.toggle('ativo',selecionado);b.setAttribute('aria-pressed',String(selecionado));});
+      let visiveis=0;
+      document.querySelectorAll('#listaFuncionariosAdmin tbody tr').forEach(tr=>{const visivel=tr.dataset.funcionarioStatus===funcionariosTIStatus;tr.hidden=!visivel;tr.style.display=visivel?'':'none';if(visivel)visiveis++;});
+      const vazio=document.getElementById('tiFuncionariosVazio');if(vazio){vazio.hidden=visiveis>0;vazio.textContent=funcionariosTIStatus==='inativos'?'Nenhum funcionário inativo.':'Nenhum funcionário ativo.';}
+    };
 
     function renderizarResumoPagamentosTI(){const c=document.getElementById('tiResumoPagamentos');if(!c)return;const pagamentos=ajustesHoras.filter(a=>a.tipo==='horas_pagas');const mins=pagamentos.reduce((t,a)=>t+Math.abs(Number(a.minutos||0)),0);const meses=new Set(pagamentos.map(a=>String(a.mesReferencia||obterDataReferenciaAjuste(a).slice(0,7))).filter(Boolean));c.innerHTML=`<div class="box"><small>Pagamentos registrados</small><strong>${pagamentos.length}</strong></div><div class="box"><small>Total de horas pagas</small><strong>${formatarMinutosParaHora(mins)}</strong></div><div class="box"><small>Meses com pagamento</small><strong>${meses.size}</strong></div>`;}
 
